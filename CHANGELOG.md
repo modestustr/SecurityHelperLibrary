@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+- Chore: Synchronize dependency and GitHub Actions updates across the development and master branches.
+
 ## [2.1.2] - 2026-03-03
 - Security: Added internal incident logging path with generic external cryptographic error surface to reduce oracle-style information leakage.
 - Security: Hardened JWT signing-key handling in sample token service by removing long-lived class-level key storage and zeroing temporary key bytes after token creation.
