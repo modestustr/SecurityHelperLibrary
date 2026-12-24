@@ -75,10 +75,7 @@ The [library project](SecurityHelperLibrary/SecurityHelperLibrary.csproj) target
 
 ### Security Updates Policy
 
-We monitor dependencies for vulnerabilities using:
-- GitHub Dependabot
-- NuGet security advisories
-- CVSS scoring for impact assessment
+[Dependabot](.github/dependabot.yml) checks NuGet packages and GitHub Actions weekly for new versions. [Dependency Review](.github/workflows/security-guardrails.yml) checks dependency changes on pull requests. Dependabot vulnerability alerts and automatic security updates are separate GitHub settings. Verify their status in the repository security settings when reviewing advisories.
 
 **SLA**: Security patch for critical vulnerabilities within 24 hours of disclosure.
 
