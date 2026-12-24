@@ -5,7 +5,7 @@ A comprehensive sample ASP.NET Core project demonstrating how to use **SecurityH
 ## 📋 Project Overview
 
 This project implements a simple but production-ready user authentication system that showcases:
-- ✅ **Argon2id Password Hashing**: Modern, GPU-resistant algorithm from SecurityHelperLibrary
+- **Password hashing** uses PBKDF2 with SHA-256.
 - ✅ **Secure Password Verification**: Fixed-time comparison to prevent timing attacks
 - ✅ **Entity Framework Core**: Database persistence with SQLite (easily switchable)
 - ✅ **REST API**: Clean endpoints for registration, login, and validation
@@ -34,31 +34,16 @@ SecurityHelperLibrary.Sample/
 
 ## 🔐 Security Features
 
-### 1. **Argon2id Password Hashing**
-- **Algorithm**: Argon2id (winner of Password Hashing Competition 2015)
-- **Why**: Memory-hard, resistant to GPU/ASIC attacks
-- **Performance**: ~50-100ms per hash (intentionally slow for security)
-- **Storage Format**: `$argon2id$v=19$m=19456,t=2,p=1$[salt]$[hash]`
+### 1. Password storage
 
-```csharp
-// Password hashing happens automatically
-string passwordHash = securityHelper.HashPasswordWithArgon2("MyPassword123");
-// Never stored plaintext - always hashed
-```
+[UserService](Services/UserService.cs) generates a new salt for each registration and explicitly selects 100,000 PBKDF2 iterations and a 32-byte output. The library default is 210,000 iterations. The sample stores `SHA256|100000|<Base64 salt>|<Base64 hash>`.
 
-### 2. **Fixed-Time Comparison**
-- **Problem**: Regular comparison leaks timing information via response time
-- **Example**: Attacker measures response time to guess password patterns
-- **Solution**: Always compares full strings regardless of mismatch position
-- **Implementation**: SecurityHelperLibrary's `FixedTimeEquals()` method
+### 2. Password verification
 
-```csharp
-// Inside VerifyPasswordAsync - timing-attack resistant
-bool isValid = securityHelper.VerifyPasswordWithArgon2(plainPassword, storedHash);
-```
+Login passes the submitted password and the stored record to `VerifyPasswordWithPBKDF2`. The verifier reads the iteration count from the record and compares the derived bytes in fixed time.
 
 ### 3. **Unique Constraints**
-- Username and email are unique in database
+- Availability endpoints can still reveal whether an account exists.
 - Prevents account enumeration attacks
 - Enforced at both database and application level
 
@@ -66,7 +51,6 @@ bool isValid = securityHelper.VerifyPasswordWithArgon2(plainPassword, storedHash
 - Username: 3-50 characters
 - Email: Basic format validation
 - Password: Minimum 6 characters (you may want stronger requirements)
-- All inputs sanitized before database operations
 
 ### 5. **Rate Limiting with RateLimiter**
 - Each request to `/api/auth/register` and `/api/auth/login` runs through the `RateLimiter` helper from the library, but each limiter tracks both the normalized username/email and the client IP address.
@@ -78,10 +62,9 @@ bool isValid = securityHelper.VerifyPasswordWithArgon2(plainPassword, storedHash
 - The `DerivedKeys` section in the JSON response shows the Base64-encoded results; treat them as illustrative placeholders for how you might bootstrap session tokens, AK/SK pairs, or key-wrapping secrets.
 - Because the sample references the main library project directly, this derivation automatically uses the latest HKDF fallback/`.NET 8` path without extra wiring.
 
-### 7. **Span-safe Password Handling**
-- The service now hashes passwords with `HashPasswordWithPBKDF2` using `password.AsSpan()` and a freshly generated salt (stored in the formatted hash string) to minimize the window where plaintext characters live in memory.
-- The same `ReadOnlySpan<char>` overload is used in `VerifyPasswordAsync` so that the verifier never materializes a second string copy.
+### 7. Password buffers
 
+The service passes `password.AsSpan()` to PBKDF2. A span over a string shares the original storage and cannot erase the string.
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -100,17 +83,19 @@ cd SecurityHelperLibrary.Sample
 ```bash
 dotnet restore
 ```
+3. **Configure and run locally** from the sample directory in PowerShell. The placeholders in `appsettings.json` must be overridden. Generate a disposable JWT signing key for this session and use a local SQLite file.
 
-3. **Run the application:**
-```bash
-dotnet run
+```powershell
+$key = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($key) } finally { $rng.Dispose() }
+$env:SecurityAudit__Jwt__SigningKeyBase64 = [Convert]::ToBase64String($key)
+$env:ConnectionStrings__DefaultConnection = 'Data Source=sample.db'
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --urls 'https://localhost:5001;http://localhost:5000'
 ```
 
-The API will start at `https://localhost:5001` (HTTPS) or `http://localhost:5000` (HTTP).
-
-4. **View API documentation:**
-Open `https://localhost:5001` in your browser to access Swagger UI.
-
+The HTTPS endpoint requires a local development certificate. Open `https://localhost:5001/` for Swagger UI in Development. Keep the environment variables set in the same shell when using the test script. Generating a new signing key invalidates earlier tokens.
 ## 📡 API Endpoints
 
 ### 1. Register New User
@@ -269,48 +254,18 @@ string passwordHash = _securityHelper.HashPasswordWithPBKDF2(
 Array.Clear(saltBytes, 0, saltBytes.Length);
 string storedHash = $"{HashAlgorithmName.SHA256.Name}|100000|{salt}|{passwordHash}";
 
-// Store user with hashed password
-var newUser = new User
-{
-  Username = username,
-  PasswordHash = storedHash
-};
 ```
 
 ### UserService - Password Verification
+
 ```csharp
-// From UserService.cs - Login
-public async Task<(bool Success, string Message, User? User)> AuthenticateUserAsync(...)
-{
-    // Find user
-    var user = await _dbContext.Users
-        .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
-
-    if (user == null)
-        return (false, "Invalid credentials.", null);
-
-    // Verify password using Argon2 with fixed-time comparison
-    bool passwordValid = await VerifyPasswordAsync(password, user.PasswordHash);
-
-    if (!passwordValid)
-        return (false, "Invalid credentials.", null);
-
-    return (true, "Authentication successful.", user);
-}
+bool passwordValid = _securityHelper.VerifyPasswordWithPBKDF2(
+    plainPassword.AsSpan(), storedHash);
 ```
 
-### Program.cs - Dependency Injection
-```csharp
-// Register SecurityHelperLibrary in DI container
-builder.Services.AddScoped<ISecurityHelper, SecurityHelper>();
+### Dependency injection
 
-// Register custom service
-builder.Services.AddScoped<IUserService, UserService>();
-
-// When UserService is requested, ASP.NET Core automatically injects:
-// - ApplicationDbContext (for database access)
-// - ISecurityHelper (for password operations)
-```
+[Program.cs](Program.cs) registers `IUserService` and `ISecurityHelper` as scoped services. The helper factory configures incident logging and Argon2 defaults. Registration and login use PBKDF2.
 
 ## 🔁 Keeping the Sample in Sync
 
@@ -349,7 +304,7 @@ CREATE INDEX IX_Users_IsActive ON Users(IsActive);
 
 1. **Real-World Security**
    - Never store passwords in plaintext
-   - Use strong, modern algorithms (Argon2)
+   - Use strong, modern algorithms (PBKDF2 in this sample)
    - Implement timing-attack protections
 
 2. **ASP.NET Core Best Practices**
@@ -371,19 +326,8 @@ CREATE INDEX IX_Users_IsActive ON Users(IsActive);
 
 ### To make this production-ready:
 
-1. **Add JWT Authentication**
-   ```csharp
-   // Issue JWT token on successful login
-   var token = GenerateJwtToken(user);
-   return Ok(new { token, user });
-   ```
-
-2. **Add Rate Limiting**
-   ```csharp
-   // Prevent brute-force attacks on /login and /register
-   [Throttle(MaxRequests = 5, TimeWindow = "1m")]
-   [HttpPost("login")]
-   ```
+1. Review JWT lifetime, key storage and rotation for the deployment.
+2. Share rate-limit state across instances when running multiple servers.
 
 3. **Add Email Verification**
    ```csharp
@@ -409,7 +353,7 @@ CREATE INDEX IX_Users_IsActive ON Users(IsActive);
    options.UseSqlServer(connectionString);
    ```
 
-7. **Add Logging**
+7. **Extend existing logging**
    ```csharp
    _logger.LogInformation($"User {username} logged in successfully");
    _logger.LogWarning($"Failed login attempt for {username}");
@@ -464,7 +408,7 @@ By default the script starts the sample on HTTP port 5000, registers a fresh tes
 
 ## 🔐 Security Checklist
 
-- ✅ Passwords hashed with Argon2id (never plaintext)
+- ✅ Passwords hashed with PBKDF2-SHA256 (never plaintext)
 - ✅ Fixed-time comparison for password verification
 - ✅ Unique constraints on username/email
 - ✅ Input validation on all endpoints
@@ -478,7 +422,7 @@ By default the script starts the sample on HTTP port 5000, registers a fresh tes
 
 - [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
 - [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
-- [Argon2 Paper](https://github.com/P-H-C/phc-winner-argon2/blob/master/argon2-specs.pdf)
+- [Password hashing and verification](../README.md)
 - [ASP.NET Core Security](https://docs.microsoft.com/en-us/aspnet/core/security/)
 - [Entity Framework Core](https://docs.microsoft.com/en-us/ef/core/)
 
@@ -495,4 +439,4 @@ This sample project is provided as-is for educational purposes.
 
 **Version**: 1.0.0  
 **Last Updated**: February 1, 2026  
-**Created For**: SecurityHelperLibrary v2.0.0
+**Library source** [Project reference](SecurityHelperLibrary.Sample.csproj)

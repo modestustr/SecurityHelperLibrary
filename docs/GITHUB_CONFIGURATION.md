@@ -1,29 +1,25 @@
 # GitHub Repository Configuration Checklist
 
-This document describes the GitHub UI settings that need to be configured for proper branch protection and CI/CD integration.
-
-**Status**: ✅ Configuration Complete
-
----
+These are recommended repository settings. Verify the active rules in GitHub before changing them. Run the shell examples from the repository root.
 
 ## Repository Settings
 
 ### General
 
-- [x] Repository name: `SecurityHelperLibrary`
-- [x] Description: "Enterprise-grade cryptographic utility library for .NET with hardened PBKDF2, Argon2, AES-GCM, and HMAC"
-- [x] Visibility: Public
-- [x] Template repository: Disabled
-- [x] Default branch: `master`
-- [x] Require contributors to sign off on commits: Recommended
-- [x] Automatically delete head branches: Enabled
+- [ ] Repository name: `SecurityHelperLibrary`
+- [ ] Description: "Enterprise-grade cryptographic utility library for .NET with hardened PBKDF2, Argon2, AES-GCM, and HMAC"
+- [ ] Visibility: Public
+- [ ] Template repository: Disabled
+- [ ] Default branch: `master`
+- [ ] Require contributors to sign off on commits: Recommended
+- [ ] Automatically delete head branches: Enabled
 
 ### Code and Automation
 
-- [x] GitHub Actions: Enabled
-- [x] Dependabot alerts: Enabled
-- [x] Dependabot security updates: Enabled
-- [x] Code scanning: Enabled (via GitHub Advanced Security)
+- [ ] GitHub Actions: Enabled
+- [ ] Dependabot alerts: Enabled
+- [ ] Dependabot security updates: Enabled
+- [ ] Code scanning: Enabled (via GitHub Advanced Security)
 
 ---
 
@@ -53,36 +49,32 @@ This document describes the GitHub UI settings that need to be configured for pr
 **Branch name pattern**: `master`
 
 **Enable**:
-- [x] Require a pull request before merging
-  - [x] Require approvals: 1
-  - [x] Require review from code owners: Checked (if CODEOWNERS file exists)
-  - [x] Dismiss stale pull request approvals when new commits are pushed
-  - [x] Require approval of the most recent reviewable push
+- [ ] Require a pull request before merging
+  - [ ] Require approvals: 1
+  - [ ] Require review from code owners: Checked (if CODEOWNERS file exists)
+  - [ ] Dismiss stale pull request approvals when new commits are pushed
+  - [ ] Require approval of the most recent reviewable push
 
-- [x] Require status checks to pass before merging
+- [ ] Require status checks to pass before merging
   - Status checks required:
-    - [x] `security-tests` (from `security-tests.yml`)
-    - [x] `build` (from `build.yml`)
-    - [x] `quality` (from `build.yml`)
-    - [x] `package` (from `build.yml`)
-    - [x] `build-summary` (from `build.yml`)
-    
-- [x] Require branches to be up to date before merging
-  
-- [x] Require code reviews before merging
+    - Select the checks reported by matching PRs. The package job only runs on pushes. See [workflow details](../CONTRIBUTING.md#workflow-details).
+
+- [ ] Require branches to be up to date before merging
+
+- [ ] Require code reviews before merging
   - Minimum reviewers: 1
-  
-- [x] Require conversation resolution before merging
 
-- [x] Require signed commits (Recommended)
+- [ ] Require conversation resolution before merging
 
-- [x] Require deployment to succeed before merging (Optional)
+- [ ] Require signed commits (Recommended)
+
+- [ ] Require deployment to succeed before merging (Optional)
 
 **Allow exceptions**:
-- [x] Specify who can push to matching branches
+- [ ] Specify who can push to matching branches
   - Whitelist: Repository admins only
 
-**Rules apply to admins**: [x] Enforced (recommended)
+**Rules apply to admins**: [ ] Enforced (recommended)
 
 ---
 
@@ -93,24 +85,21 @@ This document describes the GitHub UI settings that need to be configured for pr
 **Branch name pattern**: `development`
 
 **Enable**:
-- [x] Require a pull request before merging
-  - [x] Require approvals: 1 (recommended, not required)
-  
-- [x] Require status checks to pass before merging
-  - Status checks required:
-    - [x] `security-tests`
-    - [x] `build`
-    - [x] `quality`
-    - [x] `build-summary`
+- [ ] Require a pull request before merging
+  - [ ] Require approvals: 1 (recommended, not required)
 
-- [x] Require branches to be up to date before merging
+- [ ] Require status checks to pass before merging
+  - Status checks required:
+    - Select the applicable build, pentest and guardrail checks reported on pull requests.
+
+- [ ] Require branches to be up to date before merging
 
 - [ ] Require code reviews before merging (optional for development)
 
 **Allow exceptions**:
-- [x] Allow force pushes
+- [ ] Allow force pushes
   - Permitting: Those with push access
-- [x] Allow deletions: Disabled
+- [ ] Allow deletions: Disabled
 
 ---
 
@@ -121,7 +110,7 @@ This document describes the GitHub UI settings that need to be configured for pr
 ```
 # Security-critical files
 SecurityHelperLibrary/SecurityHelperLibrary.cs @modestustr
-SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
+SecurityHelperLibrary.Tests/SecurityHelperLibraryPentestTests.cs @modestustr
 
 # Workflow automation
 .github/workflows/ @modestustr
@@ -136,7 +125,7 @@ SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
 
 **Path**: Settings → Actions → General
 
-- [x] Actions permissions: Allow all actions
+- [ ] Actions permissions: Allow all actions
   - Allow public and verified actions: Enabled
   - Allow actions created by GitHub: Enabled
   - Allow specified actions and reusable workflows:
@@ -144,9 +133,12 @@ SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
     - `actions/setup-dotnet@*` ✓
     - `actions/upload-artifact@*` ✓
     - `codecov/codecov-action@*` ✓
-    - `actions/create-release@*` ✓
+    - `softprops/action-gh-release@*`
+    - `actions/github-script@*`
+    - `actions/dependency-review-action@*`
+    - `zricethezav/gitleaks-action@*` ✓
 
-- [x] Workflow permissions:
+- [ ] Workflow permissions:
   - Default permissions: Read and write
   - Allow scripts to create and approve pull requests: Enabled
 
@@ -160,7 +152,7 @@ SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
 
 **Environment name**: `production`
 
-**Deployment branches**: 
+**Deployment branches**:
 - Selected branches: `master` only
 
 **Secrets** (environment-specific):
@@ -174,8 +166,8 @@ SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
 ## Webhooks & Apps
 
 **Installed Apps**:
-- [x] GitHub Actions (native)
-- [x] Dependabot (native)
+- [ ] GitHub Actions (native)
+- [ ] Dependabot (native)
 - [ ] CodeCov (optional, for coverage tracking)
 
 **Recommended third-party integrations**:
@@ -205,13 +197,13 @@ SecurityHelperLibrary.Tests/SecurityHelperPentestTests.cs @modestustr
 **Custom domain**: (optional)
 - `security-helper-library.dev`
 
-**HTTPS**: [x] Enforce HTTPS
+**HTTPS**: [ ] Enforce HTTPS
 
 ---
 
 ## Security Policy
 
-**File**: `.github/SECURITY.md`
+**File**: `SECURITY.md`
 
 **Status**: ✅ Created
 
@@ -228,10 +220,10 @@ Visit: https://github.com/modestustr/SecurityHelperLibrary/security/advisories
 
 **Considerations**:
 
-- [x] Allow auto-merge: Disabled (requires manual approval)
-- [x] Allow rebase merging: Disabled (prefer squash)
+- [ ] Allow auto-merge: Disabled (requires manual approval)
+- [ ] Allow rebase merging: Disabled (prefer squash)
 - [ ] Allow merge commits: Disabled (prefer squash)
-- [x] Allow squash merging: Enabled (preferred)
+- [ ] Allow squash merging: Enabled (preferred)
 
 **Default message for merge commits**:
 ```
@@ -252,18 +244,45 @@ If publishing to GitHub Packages instead of/in addition to NuGet.org:
 
 ---
 
-## Release Automation (Optional)
+## Review and emergency changes
 
-GitHub automatically creates releases from tags:
+### Code Review Requirements
 
-**On tag push**: `v2.1.0` → Creates Release with release notes from `RELEASE_NOTES.md`
+#### For Security Changes
+- [ ] Cryptography expert review
+- [ ] Memory safety audit
+- [ ] Parameter hardness validation
+- [ ] Exception handling review
+- Minimum: 2 approvals
 
-```bash
-git tag v2.1.0
-git push origin v2.1.0
-```
+#### For Feature Additions
+- [ ] Functionality review
+- [ ] API design review
+- [ ] Test coverage >80%
+- [ ] Documentation complete
+- Minimum: 1 approval
+
+#### For Bug Fixes
+- [ ] Root cause identified
+- [ ] Fix validated
+- [ ] Regression tests added
+- Minimum: 1 approval
 
 ---
+
+## Bypassing Protection (Emergency Only)
+
+**Only repo admins can dismiss branch protections.**
+
+Requires:
+1. Document reason in issue/PR
+2. Post-merge: add regression test
+3. Add entry to CHANGELOG.md
+4. Review for security impact
+
+## Release automation
+
+See [publishing](../CONTRIBUTING.md#publishing) for workflow triggers and [release preparation](../CONTRIBUTING.md#release-process) for the checklist.
 
 ## Verification Checklist
 
@@ -272,15 +291,13 @@ Run this to verify everything is configured:
 ```bash
 # Check that all workflows exist
 ls -la .github/workflows/
-# Expected: build.yml, security-tests.yml, publish.yml, security-tests.yml
+# Expected: build.yml, security-tests.yml, publish.yml, security-guardrails.yml
 
 # Check templates exist
 ls -la .github/ISSUE_TEMPLATE/
 # Expected: bug_report.md, feature_request.md
 
-# Check documentation exists
-ls -la *.md | grep -E "SECURITY|CONTRIBUTING|BRANCH_PROTECTION|CI_CD"
-# Expected: SECURITY.md, CONTRIBUTING.md, BRANCH_PROTECTION.md, CI_CD_STATUS.md
+ls README.md CHANGELOG.md SECURITY.md CONTRIBUTING.md docs/GITHUB_CONFIGURATION.md
 
 # Check PR template exists
 ls -la .github/pull_request_template.md
@@ -288,7 +305,7 @@ ls -la .github/pull_request_template.md
 
 # Verify version in .csproj
 grep '<Version>' SecurityHelperLibrary/SecurityHelperLibrary.csproj
-# Expected: 2.1.0
+# Compare with the release heading in CHANGELOG.md
 ```
 
 ---
@@ -297,7 +314,7 @@ grep '<Version>' SecurityHelperLibrary/SecurityHelperLibrary.csproj
 
 1. **Push all files to development branch**:
    ```bash
-   git add .github CONTRIBUTING.md SECURITY.md BRANCH_PROTECTION.md CI_CD_STATUS.md
+   git add .github CONTRIBUTING.md SECURITY.md docs/GITHUB_CONFIGURATION.md
    git commit -m "chore: add CI/CD configuration and documentation"
    git push origin development
    ```
@@ -354,6 +371,5 @@ For project-specific questions:
 
 ---
 
-**Last Updated**: March 1, 2026  
+**Last Updated**: March 1, 2026
 **Configuration Status**: ✅ Complete
-

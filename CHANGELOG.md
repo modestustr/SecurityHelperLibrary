@@ -3,9 +3,15 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+- Docs: Consolidated the package README, release notes and contributor guides.
 - Chore: Synchronize dependency and GitHub Actions updates across the development and master branches.
 
 ## [2.1.2] - 2026-03-03
+
+Standard hashing and encryption calls remain available. Custom `ISecurityHelper` implementations should review the interface changes. Sample administrators must use a bearer token with the `Admin` role to access the incident feed.
+
+Validated on .NET Framework 4.8.1 (65 tests) and .NET 8 (85 tests).
+
 - Security: Added internal incident logging path with generic external cryptographic error surface to reduce oracle-style information leakage.
 - Security: Hardened JWT signing-key handling in sample token service by removing long-lived class-level key storage and zeroing temporary key bytes after token creation.
 - Security: Added Argon2 `degreeOfParallelism` upper bound to reduce resource-exhaustion/DoS risk from unbounded tuning.
@@ -23,15 +29,21 @@ All notable changes to this project will be documented in this file.
 - Docs: Update README and release notes to reflect `2.1.1` changes and supported frameworks.
 
 ## [2.1.0] - 2026-03-01
+
+Check stored Argon2 salts and cost settings before upgrading. The stricter validation can reject previously accepted inputs.
+
 - Security: Strengthen Argon2 minimum parameters — `MinArgon2Iterations: 2→3`, `MinArgon2MemoryKb: 32768→65536` (32MB→64MB) to increase resistance against hardware-accelerated dictionary attacks.
 - Security: Eliminate `GetSaltBytes()` UTF-8 fallback — enforce Base64-only salt format to prevent format-confusion bypass attacks.
 - Security: Enhance `DecryptStringGCM()` with component-level Base64 validation (nonce, tag, ciphertext) and guaranteed memory cleanup via `finally` block with `SecureZeroMemory()`.
 - Security: Implement `SecureZeroMemory()` method using `GCHandle.Alloc(pinned)` + `Array.Clear()` + `Marshal.WriteByte()` to prevent JIT compiler optimization bypass of sensitive memory clearing.
-- Chore: Add GitHub Actions CI/CD workflow (`security-tests.yml`) for automated pentest suite execution on every PR and push to enforce security regression prevention across all target frameworks.
+- Chore: Add GitHub Actions CI/CD workflow (`security-tests.yml`) for automated pentest suite execution for security regression checks.
 - Note: All changes are backward-compatible. No public API breaking changes.
 
 ## [2.0.3] - 2026-03-01
-- Fix: harden PBKDF2 verification with dynamic hash length,Fix: tighten AES-GCM decrypt validation for nonce/tag sizes,Security: clear Argon2 password bytes after hashing,Chore: simplify async wrappers and improve robustness
+- Fix: harden PBKDF2 verification with dynamic hash length
+- Fix: tighten AES-GCM decrypt validation for nonce/tag sizes
+- Security: clear Argon2 password bytes after hashing
+- Chore: simplify async wrappers and improve robustness
 
 ## [2.0.2] - 2026-02-16
 - Security: Increase default PBKDF2 iterations from `100000` to `210000`.
@@ -51,3 +63,9 @@ All notable changes to this project will be documented in this file.
 Notes:
 - These changes are backward-compatible and focused on cross-target compatibility and warnings cleanup. No public API breaking changes are intended.
 
+## [2.0.0]
+
+- Breaking change: `ISecurityHelper` gained new public methods. Update custom implementations and rebuild dependent projects.
+- Added span-based password hashing, verification and buffer clearing on the modern target.
+- Added AES-GCM support on the modern target. The .NET Framework 4.8.1 implementation throws `NotSupportedException`.
+- The package targets `net481` and `net8.0`.

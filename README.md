@@ -4,201 +4,142 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/SecurityHelperLibrary.svg)](https://www.nuget.org/packages/SecurityHelperLibrary/)
 [![Build & Test Suite](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/build.yml/badge.svg)](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/build.yml)
 [![Security Pentest Suite](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/security-tests.yml/badge.svg)](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/security-tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/modestustr/SecurityHelperLibrary/blob/master/LICENSE.txt)
 
 Version: 2.1.2
 
-SecurityHelperLibrary is a production-grade cryptographic helper library providing secure password hashing (PBKDF2, Argon2id), HMAC computation, and AES-GCM authenticated encryption. **v2.1.2** finalizes the latest hardening cycle with improved secret handling, stronger architectural separation, and role-based security audit access while preserving multi-target support (`net481` + `net8.0`).
-
-## Why This Library?
-
-- **Timing attack resistant** password/hash verification with fixed-time comparison patterns.
-- **Memory-safety focused APIs** including `ReadOnlySpan<char>` support and explicit sensitive-data clearing helpers.
-- **Modern + legacy support** in one package (`net8.0` and `net481`).
-- **Security-gated release pipeline** where build + pentest checks gate publish workflow.
-
-## 30-Second Quick Start
-
-### 1) Hash password
-
-```csharp
-var helper = new SecurityHelper();
-var storedHash = helper.HashPasswordWithPBKDF2("MyPassword", out var salt, HashAlgorithmName.SHA256);
-```
-
-### 2) Verify password
-
-```csharp
-var helper = new SecurityHelper();
-var isValid = helper.VerifyPasswordWithPBKDF2("MyPassword", storedHash);
-```
-
-## What's Changed (v2.1.2)
-
-### Security
-- **Incident Telemetry + Ketum Errors**: Internal security incident codes are logged while callers still receive generic cryptographic errors.
-- **JWT Key Memory Hygiene (Sample)**: Removed long-lived signing key field; temporary signing bytes are cleared after token creation.
-- **Argon2 Resource Guard**: Added upper bound for parallelism to reduce resource-exhaustion risk.
-
-### Architecture
-- **Helper-Centric Crypto Policy**: Added HKDF multi-key derivation facade to `ISecurityHelper` and removed obsolete alias contract.
-- **Controller Decoupling (Sample)**: `AuthController` now uses `ISecurityHelper` for key generation/derivation/cleanup and no longer depends directly on cryptographic namespace usage.
-- **Admin Access Model (Sample)**: Security incident feed now uses JWT + role-based authorization instead of shared header key.
-
-### Validation
-- Full suite passed on both targets: `net481` and `net8.0`.
-
-## Security Foundation (v2.1.0)
-
-- **Argon2 Hardening**: Increased minimum iterations (2→3) and memory (32MB→64MB) = 128× attack cost
-- **Secure Memory**: New `SecureZeroMemory()` method with GCHandle pinning for sensitive data cleanup
-- **Salt Fortress**: Eliminated UTF-8 fallback, enforcing Base64-only format for strict validation
-- **Pentest Enforcement**: 13-test security suite validates 10 attack vectors on every commit
-- **CI/CD Governance**: GitHub Actions workflows (security-tests, build, quality, publish) with auto-deploy to NuGet
-- **Branch Protection**: Master branch requires pentest + build pass before merge
-
-### Also Included in Recent Releases
-
-**v2.0.1**
-- Updated AES-GCM constructor usage to remove .NET 8 obsolescence warnings.
-- Improved cross-target compatibility for `net481` and `net8.0`.
-- Added fixed-time comparison fallback and disposal cleanups.
-
-For full per-version details, see:
-- `CHANGELOG.md`
-- `RELEASE_NOTES.md`
-
-## Highlights (v2.0.2)
-
-- Major version bump due to public API additions to `ISecurityHelper` (breaking change).
-- Added Span-based secure APIs for password hashing and verification (NET6.0+).
-- Added memory-clearing helpers for sensitive data.
-- Conditional AES-GCM implementation available on .NET 6+.
-- Comprehensive xUnit test project covering hashing, HMAC, PBKDF2, Argon2, AES-GCM, and secure-span methods.
-
-## Breaking Changes
-
-The `ISecurityHelper` interface has been extended with new public methods. Any custom implementations of `ISecurityHelper` must implement the new methods or update to reference this v2.0.0 implementation.
-
-New or changed public surface (high level):
-
-- `HashPasswordWithPBKDF2Span(ReadOnlySpan<char> password, byte[] salt, ...)` (NET6.0+)
-- `VerifyPasswordWithPBKDF2Span(ReadOnlySpan<char> password, string storedHashString)` (NET6.0+)
-- `ClearSensitiveData(Span<char> data)` (NET6.0+)
-- `ClearSensitiveData(byte[] data)`
-- AES-GCM methods are present but only active on .NET 6+ (older targets will throw `NotSupportedException`).
+SecurityHelperLibrary provides password hashing, HMAC, key derivation and encryption for .NET Framework 4.8.1 and .NET 8. AES-GCM and the character span overloads are available on .NET 8.
 
 ## Quick Start
 
-Install from NuGet:
+Install the package from [NuGet](https://www.nuget.org/packages/SecurityHelperLibrary/).
 
 ```bash
 dotnet add package SecurityHelperLibrary --version 2.1.2
 ```
 
-Basic usage (example):
+### Hash and verify a password
 
 ```csharp
+using System;
 using SecurityHelperLibrary;
 using System.Security.Cryptography;
 
 ISecurityHelper helper = new SecurityHelper();
 
-// Hash a password with PBKDF2 (auto-generated salt)
-string stored = helper.HashPasswordWithPBKDF2("MyPassword", out string salt, HashAlgorithmName.SHA256);
+string stored = helper.HashPasswordWithPBKDF2(
+    "MyPassword", out string salt, HashAlgorithmName.SHA256);
 
-// Verify
-bool ok = helper.VerifyPasswordWithPBKDF2("MyPassword", stored);
+bool isValid = helper.VerifyPasswordWithPBKDF2("MyPassword", stored);
+```
 
-// For more secure in-memory handling (NET6+)
-ReadOnlySpan<char> pwdSpan = "MyPassword".AsSpan();
-byte[] saltBytes = Convert.FromBase64String(helper.GenerateSalt());
-string hash = helper.HashPasswordWithPBKDF2Span(pwdSpan, saltBytes, HashAlgorithmName.SHA256);
+The returned string includes the algorithm, iteration count, salt and hash. Store it with the user's record and pass it back to the verification method at sign-in.
 
-// AES-GCM (NET6+)
+The examples below reuse `helper` from the first example and the `System` namespace for `AsSpan` and `Convert`.
+
+### Argon2id
+
+```csharp
+string argonSalt = helper.GenerateSalt();
+string argonHash = helper.HashPasswordWithArgon2("MyPassword".AsSpan(), argonSalt);
+```
+
+This example uses the .NET 8 span overload. On .NET Framework 4.8.1, pass the password as a string. The method returns a Base64 hash. Store the salt and the parameters used to compute it alongside the hash. The library has no dedicated Argon2 verification method. On .NET 8, recompute the hash using the stored settings and compare the decoded bytes with `CryptographicOperations.FixedTimeEquals`.
+
+### AES-GCM on .NET 8
+
+```csharp
 byte[] key = helper.GenerateSymmetricKey();
-string encrypted = helper.EncryptStringGCM("Sensitive data", key);
-string decrypted = helper.DecryptStringGCM(encrypted, key);
+
+try
+{
+    string encrypted = helper.EncryptStringGCM("Sensitive data", key);
+    string decrypted = helper.DecryptStringGCM(encrypted, key);
+}
+finally
+{
+    helper.ClearSensitiveData(key);
+}
 ```
 
-## Running Tests
+This example uses a temporary key. If you need to decrypt the data later, store the key securely before clearing the local buffer. AES-GCM calls throw `NotSupportedException` on .NET Framework 4.8.1.
 
-The repository includes an xUnit test project. Run tests for all targets with:
+### Incident logging
 
-```bash
-dotnet test
+Supply a callback to record internal incident codes while callers receive generic cryptographic errors.
+
+```csharp
+var monitoredHelper = new SecurityHelper(code => Console.Error.WriteLine(code));
 ```
 
-To run for a specific target/framework:
+## Other Helpers
 
-```bash
-dotnet test -f net8.0    # Run tests targeting .NET 8
-dotnet test -f net481    # Run tests targeting .NET Framework 4.8.1
+### Password spans
+
+On .NET 8, you can pass a `ReadOnlySpan<char>` to the password hashing and PBKDF2 verification overloads. For example
+
+```csharp
+ReadOnlySpan<char> password = "MyPassword".AsSpan();
+byte[] saltBytes = Convert.FromBase64String(helper.GenerateSalt());
+
+string passwordHash = helper.HashPasswordWithPBKDF2(
+    password, saltBytes, HashAlgorithmName.SHA256);
 ```
 
-## Build
+The salt-taking overload returns only the hash. Keep the salt and settings if you use it for password storage. The string literal here is for demonstration.
 
-Build the solution:
+### Argon2 settings
 
-```bash
-dotnet build
+`SecurityHelperOptions` sets the defaults used by `SecurityHelper` for Argon2id.
+
+```csharp
+var options = new SecurityHelperOptions
+{
+    Argon2DefaultIterations = 4,
+    Argon2DefaultMemoryKb = 131072,
+    Argon2DefaultDegreeOfParallelism = 4,
+    Argon2DefaultHashLength = 32
+};
+
+ISecurityHelper configuredHelper = new SecurityHelper(options);
 ```
 
-## Release Workflow (Automated)
+### Rate limiting
 
-Use the release prep script on a matching release branch to keep versioning and changelog updates consistent.
+```csharp
+var limiter = new RateLimiter(maxAttempts: 5, windowDurationSeconds: 60);
 
-1. Create/switch to a release branch matching the target version:
-
-```bash
-git checkout -b release/2.0.3 master
+bool allowed = limiter.IsAllowed("user-123");
+int remaining = limiter.GetRemainingAttempts("user-123");
 ```
 
-2. Run automated release preparation:
+The limiter records each allowed attempt for the identifier. Keep the same instance across requests so that it retains the attempt history. History is held in memory and is not shared between application instances.
 
-```powershell
-.\scripts\release.bat -Changes "Security: increase ..." "Fix: improve ..."
-```
+### HMAC and key derivation
 
-`Version` is auto-detected from the branch name (for example, `release/2.0.3`).
+Use `ComputeHMAC` to calculate an HMAC with SHA-256, SHA-384 or SHA-512. The `DeriveMultipleKeys` methods use HKDF to derive keys from a master key. The overload without a hash algorithm uses SHA-256.
 
-Optional dry-run:
+## Project guides
 
-```powershell
-.\scripts\release.bat -Changes "Test: preview" -DryRun
-```
+- [Sample application](https://github.com/modestustr/SecurityHelperLibrary/blob/master/SecurityHelperLibrary.Sample/README.md) covers registration, login and security incident reporting.
+- [Contributing](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CONTRIBUTING.md) covers builds, local tests, CI checks and releases.
+- [Changelog](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CHANGELOG.md) contains release notes and upgrade guidance.
+- [Security policy](https://github.com/modestustr/SecurityHelperLibrary/blob/master/SECURITY.md) explains how to report a vulnerability.
 
-This updates:
-- `SecurityHelperLibrary/SecurityHelperLibrary.csproj` (`<Version>`)
-- `CHANGELOG.md` (new version section)
-
-For process rules and branch naming conventions, see `BRANCHING_POLICY.md`.
+GitHub Actions runs unit and security tests on .NET 8. The Windows packaging job builds both supported targets. See the [workflow details](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CONTRIBUTING.md#workflow-details) for triggers and filters.
 
 ## Migration Notes
 
-- If you maintain a custom `ISecurityHelper` implementation, add the new methods or switch to the provided `SecurityHelper` implementation.
-- AES-GCM is only functional on .NET 6+; on older frameworks the AES-GCM methods will throw `NotSupportedException`.
+If you maintain a custom `ISecurityHelper` implementation, check the interface for new members when upgrading. On .NET Framework 4.8.1, use the string-based password overloads and account for the lack of AES-GCM support.
 
 ## Security Notes
 
-- Use the Span-based APIs when possible to reduce sensitive data exposure on the managed heap.
-- Always clear sensitive buffers after use via `ClearSensitiveData`.
-- The library uses fixed-time comparisons to mitigate timing attacks.
+- Use a unique random salt for each password. The PBKDF2 overload with the `out` parameter generates one for you.
+- For Argon2id verification, keep the salt and parameters with the hash. On .NET 8, compare the decoded hashes with `CryptographicOperations.FixedTimeEquals`. See [Argon2id](#argon2id) for details.
+- Choose hashing costs for your deployment and test them on the hardware that will run verification.
+- Clear sensitive byte or character buffers when you no longer need them. Strings cannot be cleared with `ClearSensitiveData`.
+- Keep encryption keys and other secrets in secure storage.
 
-## Project Structure
+## License
 
-```
-SecurityHelperLibrary/
-├── SecurityHelperLibrary/          # main library
-├── SecurityHelperLibrary.Tests/    # xUnit tests
-├── nuget-packages/                 # built packages
-└── README.md
-```
-
-## Release Notes
-
-See `CHANGELOG.md` and `RELEASE_NOTES.md` for version-by-version details.
-
----
-
-Last updated: March 1, 2026
+MIT. See [LICENSE.txt](https://github.com/modestustr/SecurityHelperLibrary/blob/master/LICENSE.txt) for details.
