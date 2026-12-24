@@ -29,8 +29,7 @@
   <ItemGroup>
     <!-- Optional icon -->
     <Content Include="Security.ico" />
-    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="../README.md" Pack="true" PackagePath="" />
     <PackageReference Include="Isopoh.Cryptography.Argon2" Version="2.0.0" />
   </ItemGroup>
 </Project>
-

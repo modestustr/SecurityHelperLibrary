@@ -111,6 +111,20 @@ jobs:
         echo "version=$VERSION" >> $GITHUB_OUTPUT
         echo "Version: $VERSION"
     
+    - name: Extract release notes from the changelog
+      if: steps.gate.outputs.ready == 'true'
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        awk -v heading="[$VERSION]" '
+          $1 == "##" { selected = ($2 == heading); next }
+          selected { print }
+        ' CHANGELOG.md > release-body.txt
+        if ! grep -q '[^[:space:]]' release-body.txt; then
+          echo "::error::Missing changelog entry for $VERSION"
+          exit 1
+        fi
+
     - name: Build Package
       if: steps.gate.outputs.ready == 'true'
       run: |
@@ -141,7 +155,7 @@ jobs:
       with:
         tag_name: v${{ steps.version.outputs.version }}
         name: Release ${{ steps.version.outputs.version }}
-        body_path: RELEASE_NOTES.md
+        body_path: release-body.txt
         draft: false
         prerelease: false
     

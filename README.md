@@ -4,7 +4,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/SecurityHelperLibrary.svg)](https://www.nuget.org/packages/SecurityHelperLibrary/)
 [![Build & Test Suite](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/build.yml/badge.svg)](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/build.yml)
 [![Security Pentest Suite](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/security-tests.yml/badge.svg)](https://github.com/modestustr/SecurityHelperLibrary/actions/workflows/security-tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/modestustr/SecurityHelperLibrary/blob/master/LICENSE.txt)
 
 Version: 2.1.2
 
@@ -64,6 +64,14 @@ finally
 
 This example uses a temporary key. If you need to decrypt the data later, store the key securely before clearing the local buffer. AES-GCM calls throw `NotSupportedException` on .NET Framework 4.8.1.
 
+### Incident logging
+
+Supply a callback to record internal incident codes while callers receive generic cryptographic errors.
+
+```csharp
+var monitoredHelper = new SecurityHelper(code => Console.Error.WriteLine(code));
+```
+
 ## Other Helpers
 
 ### Password spans
@@ -111,77 +119,14 @@ The limiter records each allowed attempt for the identifier. Keep the same insta
 
 Use `ComputeHMAC` to calculate an HMAC with SHA-256, SHA-384 or SHA-512. The `DeriveMultipleKeys` methods use HKDF to derive keys from a master key. The overload without a hash algorithm uses SHA-256.
 
-## Running Tests
+## Project guides
 
-From the solution directory, run
+- [Sample application](https://github.com/modestustr/SecurityHelperLibrary/blob/master/SecurityHelperLibrary.Sample/README.md) covers registration, login and security incident reporting.
+- [Contributing](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CONTRIBUTING.md) covers builds, local tests, CI checks and releases.
+- [Changelog](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CHANGELOG.md) contains release notes and upgrade guidance.
+- [Security policy](https://github.com/modestustr/SecurityHelperLibrary/blob/master/SECURITY.md) explains how to report a vulnerability.
 
-```bash
-dotnet test
-```
-
-To run one target at a time, use
-
-```bash
-dotnet test ./SecurityHelperLibrary.Tests -f net8.0
-dotnet test ./SecurityHelperLibrary.Tests -f net481
-```
-
-The .NET Framework tests require Windows with the appropriate runtime installed.
-
-## Build
-
-Build the solution with
-
-```bash
-dotnet build
-```
-
-The library project generates a NuGet package on build. Its project file sets the output path to `../nuget-packages` relative to the library project directory.
-
-## Release Workflow
-
-The release script updates the package version and adds a section to `CHANGELOG.md`. Run it from a release branch named for the version you intend to publish.
-
-For example, for version 2.0.3:
-
-```bash
-git checkout -b release/2.0.3 master
-```
-
-Then run the script from PowerShell on Windows.
-
-```powershell
-.\scripts\release.bat -Changes "Security: increase ..." "Fix: improve ..."
-```
-
-The script reads the version from the branch name. To preview the changes first, add `-DryRun`.
-
-```powershell
-.\scripts\release.bat -Changes "Test: preview" -DryRun
-```
-
-See [BRANCHING_POLICY.md](BRANCHING_POLICY.md) for the branch naming rules.
-
-## Release History
-
-### v2.1.2
-
-- Added an optional callback for security incident codes. Some validation errors return a generic cryptographic error to the caller.
-- Added HKDF key derivation to `ISecurityHelper`.
-- Limited Argon2 parallelism to 64.
-- Updated the sample to use the helper for key handling and JWT role-based access to the security incident endpoint.
-
-### v2.1.0
-
-- Raised the minimum Argon2id settings to 3 iterations and 64 MB of memory.
-- Required Base64-encoded salts for Argon2id.
-- Added rate limiting and HKDF key derivation utilities.
-
-### Earlier releases
-
-Version 2.0.2 introduced span-based password overloads and character buffer clearing. Version 2.0.1 updated AES-GCM usage for .NET 8 and adjusted compatibility across the target frameworks.
-
-See [CHANGELOG.md](CHANGELOG.md) and [RELEASE_NOTES.md](RELEASE_NOTES.md) for the full history.
+GitHub Actions runs unit and security tests on .NET 8. The Windows packaging job builds both supported targets. See the [workflow details](https://github.com/modestustr/SecurityHelperLibrary/blob/master/CONTRIBUTING.md#workflow-details) for triggers and filters.
 
 ## Migration Notes
 
@@ -195,17 +140,6 @@ If you maintain a custom `ISecurityHelper` implementation, check the interface f
 - Clear sensitive byte or character buffers when you no longer need them. Strings cannot be cleared with `ClearSensitiveData`.
 - Keep encryption keys and other secrets in secure storage.
 
-## Project Structure
-
-```
-SecurityHelperLibrary/
-├── SecurityHelperLibrary/          # Library source
-├── SecurityHelperLibrary.Tests/    # xUnit tests
-├── SecurityHelperLibrary.Sample/   # Sample application
-├── scripts/                       # Release scripts
-└── README.md
-```
-
 ## License
 
-MIT. See [LICENSE.txt](LICENSE.txt) for details.
+MIT. See [LICENSE.txt](https://github.com/modestustr/SecurityHelperLibrary/blob/master/LICENSE.txt) for details.

@@ -56,8 +56,7 @@
 - [ ] **Code follows C# conventions**: Consistent style with existing codebase
 - [ ] **No compiler warnings**: Build runs cleanly with `/WarnAsError`
 - [ ] **Documentation updated**: XML comments added for public methods
-- [ ] **CHANGELOG.md updated**: Entry added describing the change
-- [ ] **RELEASE_NOTES.md updated** (if feature/security change): Summary added for users
+- [ ] **CHANGELOG.md updated** with user-facing changes and any migration steps
 
 ---
 
@@ -79,8 +78,8 @@
 ## 📦 Deployment Notes
 
 **Version Bump** (if applicable):
-- [ ] Patch (2.0.x): Bug fixes, security patches only
-- [ ] Minor (2.1.0): New features, security enhancements
+- [ ] Patch (2.1.x): Bug fixes, security patches only
+- [ ] Minor (2.2.0): New features, security enhancements
 - [ ] Major (3.0.0): Breaking API changes
 
 **NuGet Package**:

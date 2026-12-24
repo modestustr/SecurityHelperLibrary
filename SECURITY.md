@@ -41,102 +41,37 @@ Security vulnerabilities are handled confidentially and promptly.
 
 ## Security Enhancements
 
-### Current Security Posture (v2.1.0)
+### Current implementation
 
-✅ **OWASP Compliance**
-- OWASP Top 10 CWE mitigation
-- OWASP Password Storage Cheat Sheet
-- OWASP Cryptographic Storage Cheat Sheet
+- The library defaults to 210,000 PBKDF2 iterations. Callers can set a different cost. The sample explicitly uses 100,000.
+- Argon2id requires a Base64 salt, at least three iterations and at least 65,536 KiB of memory.
+- The .NET 8 target supports AES-GCM and password span overloads. On .NET Framework 4.8.1 the AES-GCM methods throw `NotSupportedException` and password inputs use strings.
+- The [security regression suite](SecurityHelperLibrary.Tests/SecurityHelperLibraryPentestTests.cs) runs on `net8.0` in GitHub Actions. See [local test instructions](CONTRIBUTING.md#testing) for both targets.
 
-✅ **Cryptographic Standards**
-- NIST SP 800-132 (PBKDF2 ≥ 210,000 iterations)
-- OWASP Argon2id (min 3 iterations, 64MB memory)
-- AES-GCM 256-bit (authenticated encryption)
-- HMAC-SHA256/384/512
+## Handling passwords
 
-✅ **Security Controls**
-- Secure memory clearing (GCHandle pinning + Array.Clear)
-- Fixed-time comparison (timing attack resistance)
-- Component-level input validation
-- Exception handling without information leakage
+A span over a string cannot erase the original password. When you own a mutable buffer, clear it after use. This .NET 8 example takes ownership of the input buffer.
 
-✅ **Defense-in-Depth**
-- Multiple cryptographic algorithms (Argon2, PBKDF2, AES-GCM, HMAC)
-- Parameter hardness enforcement via automated tests
-- Continuous regression prevention (pentest CI/CD)
-
-### Audit & Testing
-
-- ✅ 13 comprehensive pentest tests (10 attack vectors)
-- ✅ Multi-framework testing (net481, net6.0, net8.0)
-- ✅ Automated enforcement via GitHub Actions (every PR)
-- ✅ Code review by security experts
-
----
-
-## Known Security Considerations
-
-### 1. .NET Framework 4.8.1 Limitations
-
-- **AES-GCM**: Not available; `NotSupportedException` thrown
-  - **Mitigation**: Use .NET 6+ for full AES-GCM support
-  - **Alternative**: Use PBKDF2 + HMAC for older frameworks
-
-- **ReadOnlySpan<char>**: Not available for passwords
-  - **Mitigation**: String-based APIs available but less secure
-  - **Recommendation**: Upgrade to .NET 6+ for sensitive applications
-
-### 2. Password String Immutability
-
-**Issue**: C# strings are immutable; cannot be securely zeroed after use
-
-**Mitigation**:
-- Use `ReadOnlySpan<char>` APIs (NET6+) for sensitive operations
-- Always call `ClearSensitiveData()` on byte arrays containing passwords
-- Don't log or print passwords
-
-**Example**:
 ```csharp
-// ✅ Good: Use Span and clear
-ReadOnlySpan<char> password = "MyPassword".AsSpan();
-byte[] hash = securityHelper.HashPasswordWithPBKDF2(password, salt, HashAlgorithmName.SHA256);
-// Span is stack-allocated and automatically cleared
-
-// ⚠ Okay: String-based, but be careful
-string password = "MyPassword";
-byte[] hash = securityHelper.HashPasswordWithPBKDF2(password, salt, HashAlgorithmName.SHA256);
-// String remains in memory; consider ImmediateDispose patterns
+static bool VerifyAndClear(SecurityHelperLibrary.ISecurityHelper helper,
+    char[] password, string storedHash)
+{
+    try
+    {
+        return helper.VerifyPasswordWithPBKDF2(password.AsSpan(), storedHash);
+    }
+    finally
+    {
+        helper.ClearSensitiveData(password.AsSpan());
+    }
+}
 ```
 
-### 3. Random Number Generation
-
-- Uses `RandomNumberGenerator.Create()` for salt generation
-- Cryptographically secure (OS-backed RNG)
-- Performance: ~10µs per 32-byte salt
-
-**Trust**: Depends on OS entropy pool quality (Linux: /dev/urandom, Windows: BCryptGenRandom)
-
-### 4. Timing Attacks
-
-**Mitigation**: 
-- Password verification uses `FixedTimeEquals` (constant-time comparison)
-- Hash comparison takes equal time regardless of match position
-
-**Limitation**: String hashing operations are NOT constant-time (inherent to algorithm)
-
----
+Fixed-time comparison applies to the derived bytes. Request timing can still vary with validation, database lookups and hashing parameters.
 
 ## Dependencies
 
-### Mandatory
-- `.NET Standard 2.0+` or `.NET Framework 4.8.1`
-- `System.Security.Cryptography` (builtin)
-
-### Optional
-- `Isopoh.Cryptography.Argon2` NuGet package (for Argon2 support)
-  - Version: ≥ 2.0.0
-  - License: MIT
-  - Security: Community-maintained, verified implementation
+The [library project](SecurityHelperLibrary/SecurityHelperLibrary.csproj) targets `net481` and `net8.0`. It references `Isopoh.Cryptography.Argon2` version `2.0.0` directly. NuGet restores this dependency even when the application only uses PBKDF2.
 
 ### Security Updates Policy
 
@@ -157,9 +92,9 @@ We monitor dependencies for vulnerabilities using:
 2. **Use strong defaults**: Don't override minimum parameters
 3. **Validate inputs**: Verify salt/key formats before passing
 4. **Clear sensitive data**: Call `ClearSensitiveData()` explicitly
-5. **Use HTTPS**: Encrypt data in transit (library handles at-rest encryption)
+5. **Use HTTPS**: Encrypt data in transit
 6. **Monitor logs**: Don't log passwords or hashes
-7. **Use ReadOnlySpan<char>**: For passwords on .NET 6+
+7. **Use ReadOnlySpan<char>**: For passwords on .NET 8
 8. **Hash passwords**: Use PBKDF2 or Argon2; never store plaintext
 
 ### ❌ Don't
@@ -221,7 +156,7 @@ View published advisories:
 ## FAQ
 
 **Q: Is this library suitable for production?**
-A: Yes. v2.1.0 meets banking/finance/healthcare-grade security standards with active pentest enforcement.
+Assess your application and its deployment against your regulatory requirements. The automated tests do not establish industry certification.
 
 **Q: Can I use this with legacy .NET Framework 4.6.1?**
 A: No. Minimum is .NET Framework 4.8.1 for modern cryptographic APIs.
@@ -233,18 +168,12 @@ A: We monitor `Isopoh.Cryptography.Argon2` for CVEs and will patch immediately i
 A: Lock to MINOR version (e.g., `2.1.*`) to receive security patches while avoiding breaking changes.
 
 **Q: How do I verify the integrity of downloads?**
-A: NuGet packages are signed. Verify using: `dotnet nuget verify`
+A: Use `dotnet nuget verify` to check package signatures.
 
 ---
 
 ## Contact
 
-- **Security Reports**: security@modestusnet.com
+- [Private security reporting instructions](#how-to-report)
 - **GitHub Issues**: Bug reports (non-security): https://github.com/modestustr/SecurityHelperLibrary/issues
 - **Discussions**: Architecture/design: https://github.com/modestustr/SecurityHelperLibrary/discussions
-
----
-
-**Last Updated**: March 1, 2026
-**Next Review**: September 1, 2026
-
