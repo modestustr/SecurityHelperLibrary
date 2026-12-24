@@ -1,31 +1,55 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-#
-# Config refresh commit to force a new Dependabot parse cycle.
+# Major updates remain separate. Security updates use the default branch.
 version: 2
 updates:
-  - package-ecosystem: "nuget"
-    directory: "/SecurityHelperLibrary"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
-
-  - package-ecosystem: "nuget"
-    directory: "/SecurityHelperLibrary.Sample"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
-
-  - package-ecosystem: "nuget"
-    directory: "/SecurityHelperLibrary.Tests"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 10
+- package-ecosystem: nuget
+  directory: /SecurityHelperLibrary
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 10
+  target-branch: development
+  groups:
+    library-routine:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: nuget
+  directory: /SecurityHelperLibrary.Sample
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 10
+  target-branch: development
+  groups:
+    sample-routine:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: nuget
+  directory: /SecurityHelperLibrary.Tests
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 10
+  target-branch: development
+  groups:
+    tests-routine:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 10
+  target-branch: development
+  groups:
+    actions-routine:
+      patterns:
+      - '*'
+      update-types:
+      - minor
+      - patch
