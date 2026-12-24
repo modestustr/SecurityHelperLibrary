@@ -86,7 +86,7 @@ The PBKDF2 example selects tests by method name. Use `--list-tests` to inspect t
 
 ### Publishing
 
-[Publish](.github/workflows/publish.yml) starts after Build & Test Suite completes on `master`. Automatic publication requires successful build and pentest runs for the same commit. Manual dispatch bypasses that check.
+[Publish NuGet Package](.github/workflows/publish.yml) runs only on manual dispatch from `master`. Enter the exact project version without the `v` prefix. The workflow stops if the version mismatches or its tag already exists.
 
 The job reads the project version, builds both targets, packs the library, pushes to NuGet with `--skip-duplicate` and creates a GitHub release using the matching version section of [CHANGELOG.md](CHANGELOG.md). Pushing a tag alone does not start this workflow.
 
@@ -330,7 +330,8 @@ git checkout -b release/2.1.3 master
 
 1. Verify the project version and the generated `## [x.y.z] - YYYY-MM-DD` heading in [CHANGELOG.md](CHANGELOG.md). Move relevant unreleased items into that section and remove duplicates. Keep user-facing notes under that heading.
 2. Run the tests, commit the project and changelog changes, and open a pull request to `master`.
-3. After review and successful checks, merge and verify the [publish run](.github/workflows/publish.yml), NuGet package and GitHub release. Close the release branch.
+3. Merge after review and successful checks. Close the release branch.
+4. When ready to publish, verify the checks for the release commit on `master`. Open **Actions > Publish NuGet Package > Run workflow**, select `master` and confirm the version. Verify the NuGet package and GitHub release.
 
 ## Questions?
 
